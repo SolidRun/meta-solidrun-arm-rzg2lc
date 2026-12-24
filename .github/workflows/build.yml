@@ -81,7 +81,7 @@ jobs:
       - prepare_container
       - info
     runs-on: self-hosted
-    timeout-minutes: 300
+    timeout-minutes: 480
     strategy:
       fail-fast: false
       matrix:
@@ -98,6 +98,7 @@ jobs:
             bitbake_targets:
               - core-image-full-cmdline
               - core-image-weston
+            sdk_image: core-image-weston
             publish_artifacts:
               - core-image-full-cmdline-rzv2n-sr-som.rootfs.wic.bmap
               - core-image-full-cmdline-rzv2n-sr-som.rootfs.wic.gz
@@ -300,6 +301,21 @@ jobs:
             bitbake -k $TARGETS
         continue-on-error: true
 
+      - name: Build SDK
+        if: ${{ (!cancelled()) && (steps.build_step.outcome == 'success') }}
+        id: sdk_step
+        shell: bash {0}
+        env:
+          MACHINE: ${{ matrix.machine }}
+          SDK_IMAGE: ${{ matrix.sdk_image }}
+        run: |
+            source poky/buildtools/environment-setup-*-pokysdk-linux
+            source poky/oe-init-build-env build
+            export CACHE_DIR="$GITHUB_WORKSPACE/buildcache"
+            export BB_ENV_PASSTHROUGH_ADDITIONS="$BB_ENV_PASSTHROUGH_ADDITIONS CACHE_DIR"
+            bitbake $SDK_IMAGE -c populate_sdk
+        continue-on-error: true
+
       - name: Update cache on the server (build may have failed)
         if: ${{ !cancelled() }}
         uses: tespkg/actions-cache/save@v1
@@ -329,6 +345,18 @@ jobs:
             done
             ls -lh deploy/$MACHINE/
 
+      - name: Select SDK for publishing
+        if: ${{ (!cancelled()) && (steps.sdk_step.outcome == 'success') }}
+        shell: bash -e {0}
+        env:
+          MACHINE: ${{ matrix.machine }}
+          SDK_IMAGE: ${{ matrix.sdk_image }}
+        run: |
+            mkdir -p deploy/$MACHINE/sdk
+            cp -v build/tmp/deploy/sdk/*-$SDK_IMAGE-*-$MACHINE-toolchain-*.sh deploy/$MACHINE/sdk/
+            cp -v build/tmp/deploy/sdk/*-$SDK_IMAGE-*-$MACHINE-toolchain-*.manifest deploy/$MACHINE/sdk/
+            ls -lh deploy/$MACHINE/sdk/
+
       - name: Deploy to the local minio storage
         if: ${{ (!cancelled()) && (steps.build_step.outcome == 'success') }}
         uses: yakubique/minio-upload@v1.1.3
@@ -343,7 +371,7 @@ jobs:
           recursive: true
 
       - name: Fail Late
-        if: ${{ steps.build_step.outcome == 'failure' }}
+        if: ${{ steps.build_step.outcome == 'failure' || steps.sdk_step.outcome == 'failure' }}
         shell: bash {0}
         run: exit 1
 
