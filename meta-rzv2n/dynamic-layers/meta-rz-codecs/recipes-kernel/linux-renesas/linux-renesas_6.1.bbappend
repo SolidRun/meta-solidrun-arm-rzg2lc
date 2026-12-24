@@ -4,7 +4,7 @@
 #   rzv2n-sr-som.dtsi (instead of r9a09g056n44-dev.dts)
 FILESEXTRAPATHS:prepend:rzv2n-sr-som := "${THISDIR}/${PN}:"
 
-# Remove the original Renesas DRP DT patch (targets n44 boards that don't
-# exist in the SolidRun kernel fork) and add our adapted version.
-SRC_URI:remove:rzv2n-sr-som = "file://0001-add-drp-property-to-devicetree.patch"
+# Remove the original Renesas DRP DT patch (AI SDK v8.00, only enables the
+# Renesas EVK) and add our adapted version.
+SRC_URI:remove:rzv2n-sr-som = "file://0001-add-drp-property-to-devicetree-RZV2N.patch"
 SRC_URI:append:rzv2n-sr-som = " file://0001-add-drp-property-to-devicetree-solidrun.patch"
