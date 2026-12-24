@@ -216,6 +216,14 @@ After completing, the images will be available in `tmp/deploy/images/rzv2n-sr-so
 - `Flash_Writer_SCIF_RZV2N_SR_SOM_8GB_LPDDR4X.mot` - Flash Writer
 - `core-image-full-cmdline-rzv2n-sr-som.rootfs.wic.gz` - SD card image
 
+### SDK
+
+To build the SDK (cross-compiler, headers and libraries) matching an image:
+
+    MACHINE=rzv2n-sr-som bitbake core-image-weston -c populate_sdk
+
+The installer is created in `tmp/deploy/sdk/`. See [Build the SDK](../README.md#build-the-sdk) for how to use it.
+
 ## U-Boot Environment Storage
 
 By default, U-Boot stores its environment in **SPI flash** at offset `0x001E0000` with a sector size of `0x20000` (`CONFIG_ENV_IS_IN_SPI_FLASH=y`).
