@@ -187,8 +187,8 @@ jobs:
 
           # meta-rz-features for V2N (combined graphics, codecs, drpai, opencv)
           if [[ "$META_RZ_FEATURES_V2N" == "true" ]]; then
-            s3cmd --access_key="$ACCESS_KEY" --secret_key="$SECRET_KEY" --host="$HOST" --host-bucket="%(bucket)s.$HOST" get s3://$BUCKET/renesas/rz-v2n/meta-rz-features-v2n-sdk-v6.0.tar.gz
-            tar -xzf meta-rz-features-v2n-sdk-v6.0.tar.gz
+            s3cmd --access_key="$ACCESS_KEY" --secret_key="$SECRET_KEY" --host="$HOST" --host-bucket="%(bucket)s.$HOST" get s3://$BUCKET/renesas/rz-v2n/meta-rz-features-v2n-sdk-v8.0.tar.gz
+            tar -xzf meta-rz-features-v2n-sdk-v8.0.tar.gz
           fi
 
       - name: Fetch ROS2 Layers
