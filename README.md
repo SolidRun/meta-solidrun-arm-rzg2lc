@@ -11,6 +11,7 @@ This is the SolidRun Yocto BSP Layer for products based on Renesas RZ/G2L|G2LC|G
 - [Detailed Build Instructions](#detailed-build-instructions)
   - [Prerequisites](#prerequisites)
   - [Download Yocto Recipes](#download-yocto-recipes)
+  - [Install Buildtools](#install-buildtools)
   - [Setup Build Directory](#setup-build-directory)
   - [Build Images](#build-images)
   - [Flashing](#flashing)
@@ -27,7 +28,7 @@ This is the SolidRun Yocto BSP Layer for products based on Renesas RZ/G2L|G2LC|G
 
 ## Quick Start
 
-Get a minimal bootable image in 5 steps:
+Get a minimal bootable image in 6 steps:
 
 ```bash
 # 1. Install prerequisites (Ubuntu/Debian)
@@ -44,13 +45,17 @@ mkdir yocto-rz && cd yocto-rz
 repo init -u https://github.com/SolidRun/meta-solidrun-arm-rzg2lc -b scarthgap_rzv2n_dev -m meta-solidrun-arm-rz.xml
 repo sync
 
-# 4. Setup build environment and add SolidRun layers
+# 4. Install the Yocto buildtools (host tar, gcc, python, ... known to work with this release)
+poky/scripts/install-buildtools -r yocto-5.0.11 -V 5.0.11
+
+# 5. Setup build environment and add SolidRun layers
+source poky/buildtools/environment-setup-x86_64-pokysdk-linux
 TEMPLATECONF=$PWD/meta-renesas/meta-rz-distro/conf/templates/vlp-v4-conf/ source poky/oe-init-build-env build
 bitbake-layers add-layer ../meta-solidrun-arm-rzg2lc/meta
 bitbake-layers add-layer ../meta-solidrun-arm-rzg2lc/meta-rzg2l
 bitbake-layers add-layer ../meta-solidrun-arm-rzg2lc/meta-rzv2n
 
-# 5. Build minimal image (choose your machine)
+# 6. Build minimal image (choose your machine)
 MACHINE=rzv2n-sr-som bitbake core-image-minimal
 # Or for RZ/G2L: MACHINE=rzg2l-sr-som bitbake core-image-minimal
 # Or for RZ/G2LC: MACHINE=rzg2lc-sr-som bitbake core-image-minimal
@@ -240,11 +245,38 @@ yocto-rz/                           # Top-level workspace directory
 - **meta-*** directories**: Yocto layers containing recipes, configuration, and patches
 - **Proprietary layers** (marked "optional"): Manually downloaded from Renesas (see [Optional Proprietary Packages](#optional-proprietary-packages))
 
+### Install Buildtools
+
+We recommend building with the host tools published by the Yocto Project (`buildtools-extended`) instead of those of the Linux distribution. They provide versions of `tar`, `gcc`, `python3`, `git` and others that are known to work with this Yocto release. Newer distribution versions can break the build, see [Known Issues & Troubleshooting](#known-issues--troubleshooting).
+
+Run once from the top-level workspace directory, after `repo sync`:
+
+```bash
+poky/scripts/install-buildtools -r yocto-5.0.11 -V 5.0.11
+```
+
+This installs to `poky/buildtools`. The version must match the poky release in the manifest (`DISTRO_VERSION` in `poky/meta-poky/conf/distro/poky.conf`).
+
+Then enable the tools **in every new shell, before** `oe-init-build-env`:
+
+```bash
+source poky/buildtools/environment-setup-x86_64-pokysdk-linux
+```
+
+> **Note:** The packages listed in [Prerequisites](#prerequisites) are still needed.
+
+If the build directory was already used without buildtools, remove the old links to the host tools once. BitBake does not update existing links, and creates missing ones on the next run:
+
+```bash
+rm -rf build/tmp/hosttools
+```
+
 ### Setup Build Directory
 
 Initialize the build environment:
 
 ```bash
+source poky/buildtools/environment-setup-x86_64-pokysdk-linux
 TEMPLATECONF=$PWD/meta-renesas/meta-rz-distro/conf/templates/vlp-v4-conf/ source poky/oe-init-build-env build
 ```
 
@@ -258,6 +290,7 @@ bitbake-layers add-layer ../meta-solidrun-arm-rzg2lc/meta-rzv2n
 
 **Returning later?** Use this instead:
 ```bash
+source poky/buildtools/environment-setup-x86_64-pokysdk-linux
 source poky/oe-init-build-env build
 ```
 
@@ -647,19 +680,22 @@ TUNE_FEATURES:remove = "crypto"
 
 **Symptom:** Multiple `*-native` recipes fail (unzip-native, m4-native, pkgconfig-native, cmake-native, etc.)
 
-**Root Cause:** GCC 15 compatibility issues in Yocto 5.0.8
+**Root Cause:** The native recipes in this Yocto release are not compatible with GCC 15.
 
-**Solution 1 - Apply patches** (22 commits to poky, 2 to meta-openembedded):
+**Solution:** Build with GCC 13 from the Yocto buildtools, see [Install Buildtools](#install-buildtools).
 
-See the detailed patch list in the original README or upgrade to Yocto 5.0.13.
+### `do_package` Fails with "tar: ... Bad address"
 
-**Solution 2 - Upgrade Yocto** (recommended):
+**Symptom:** `do_package` or `do_install` fails for many recipes with messages like:
 
-```bash
-cd poky
-git reset --hard yocto-5.0.13
-cd ..
 ```
+got *at() syscall for unknown directory, fd 4
+tar: ./boot/u-boot.bin: Cannot open: Bad address
+```
+
+**Root Cause:** Updated distribution versions of `tar` use the `openat2()` system call, which `pseudo` in this Yocto release does not support.
+
+**Solution:** Build with `tar` from the Yocto buildtools and remove `build/tmp/hosttools`, see [Install Buildtools](#install-buildtools).
 
 ### Weston Won't Start
 
