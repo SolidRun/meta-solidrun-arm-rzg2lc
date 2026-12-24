@@ -534,6 +534,7 @@ Enables OpenCV hardware acceleration.
 ```bash
 cd ..  # Go to top-level Yocto directory
 git clone -b scarthgap https://github.com/ros/meta-ros.git
+git -C meta-ros checkout 4aaaf8b98b05374be6ee26d18920f6a5c3e4cbbb  # tested version, newer ones may fail in do_rootfs
 git clone https://github.com/renesas-rz/rzv2n_ros2.git
 cp -r rzv2n_ros2/meta-rz-features-ros/meta-rzv2-ros-humble .
 ```
