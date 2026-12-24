@@ -14,6 +14,7 @@ This is the SolidRun Yocto BSP Layer for products based on Renesas RZ/G2L|G2LC|G
   - [Install Buildtools](#install-buildtools)
   - [Setup Build Directory](#setup-build-directory)
   - [Build Images](#build-images)
+  - [Build the SDK](#build-the-sdk)
   - [Flashing](#flashing)
 - [Advanced Configuration](#advanced-configuration)
   - [Optional Proprietary Packages](#optional-proprietary-packages)
@@ -330,6 +331,24 @@ tmp/deploy/images/rzv2n-sr-som/
 ├── core-image-full-cmdline-rzv2n-sr-som.rootfs.wic.gz  # SD card image
 └── core-image-full-cmdline-rzv2n-sr-som.rootfs.wic.bmap # Block map for fast flashing
 ```
+
+### Build the SDK
+
+The SDK contains the cross-compiler and the headers and libraries of an image, for building applications without Yocto. Build it for the image that runs on the target, with the same layers enabled:
+
+```bash
+MACHINE=rzv2n-sr-som bitbake core-image-weston -c populate_sdk
+```
+
+The installer is created in `tmp/deploy/sdk/`. Install it on the development PC and load its environment:
+
+```bash
+./rz-vlp-glibc-x86_64-core-image-weston-cortexa55-rzv2n-sr-som-toolchain-5.0.11.sh -d ~/rzv2n-sdk
+source ~/rzv2n-sdk/environment-setup-cortexa55-poky-linux
+$CC hello.c -o hello
+```
+
+Use a separate shell for the SDK. Do not run `bitbake` in a shell where the SDK environment is loaded.
 
 ### Flashing
 
