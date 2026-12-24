@@ -32,15 +32,15 @@ Start in a new empty directory with plenty of free disk space - at least 150GB. 
 
 Renesas offers proprietary drivers for graphics, video codecs, and AI acceleration as part of the [RZ/V2N AI SDK](https://www.renesas.com/en/software-tool/rzv2n-ai-software-development-kit).
 
-To obtain the RZ/V2N AI SDK v6.00 source code:
+To obtain the RZ/V2N AI SDK v8.00 source code:
 
-1. Visit the [RZ/V2N AI SDK build instructions](https://renesas-rz.github.io/rzv_ai_sdk/6.00/howto_build_aisdk_v2n.html) page.
-2. Follow the link to download the [RZ/V2N AI SDK v6.00 Source Code](https://www.renesas.com/en/document/sws/rzv2n-ai-sdk-v600-source-code) (`RTK0EF0189F06000SJ_linux-src.zip`).
+1. Visit the [RZ/V2N AI SDK build instructions](https://renesas-rz.github.io/rzv_ai_sdk/8.00/howto_build_aisdk_v2n.html) page.
+2. Follow the link to download the [RZ/V2N AI SDK v8.00 Source Code](https://www.renesas.com/document/sws/rzv2n-ai-sdk-v800-source-code) (`RTK0EF0189F08000SJ_linux-src.zip`).
 
-Extract the archive and copy `meta-rz-features` into the Yocto workspace (alongside `meta-solidrun-arm-rzg2lc`):
+Extract only `meta-rz-features` from the archive into the Yocto workspace (alongside `meta-solidrun-arm-rzg2lc`):
 
-    unzip RTK0EF0189F06000SJ_linux-src.zip
-    cp -r meta-rz-features/ <your-yocto-workspace>/
+    unzip RTK0EF0189F08000SJ_linux-src.zip
+    tar -xzf rzv2n_ai-sdk_yocto_recipe_v8.00.tar.gz -C <your-yocto-workspace>/ meta-rz-features
 
 This provides the following layers needed when enabling GPU, DRP-AI, codecs, or OpenCVA support:
 
@@ -50,6 +50,8 @@ This provides the following layers needed when enabling GPU, DRP-AI, codecs, or 
 - `meta-rz-opencva` - OpenCV accelerator
 
 These packages are optional — Yocto can be built without them.
+
+**Note:** The `meta-rzv2n` layer supports AI SDK v8.00 only. When updating from v6.00, delete the old `meta-rz-features` directory first.
 
 ## Setup Build Directory
 

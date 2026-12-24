@@ -370,22 +370,22 @@ Creates: `meta-qt6` and `meta-rz-qt6`
 
 #### RZ/V2N Packages
 
-Download from [RZ/V2N AI SDK v6.00](https://renesas-rz.github.io/rzv_ai_sdk/6.00/howto_build_aisdk_v2n.html):
+Download from [RZ/V2N AI SDK v8.00](https://renesas-rz.github.io/rzv_ai_sdk/8.00/howto_build_aisdk_v2n.html):
 
 **RZ/V2N AI SDK Source Code**
 
-File: `RTK0EF0189F06000SJ_linux-src.zip`
+File: `RTK0EF0189F08000SJ_linux-src.zip`
 
 > **⚠️ Important:** Extract to `/tmp/` first to avoid overwriting existing layers like `meta-renesas`, `poky`, or `meta-openembedded` in your workspace.
 
 ```bash
 # Step 1: Extract the zip to get the tarball
-unzip RTK0EF0189F06000SJ_linux-src.zip
-# This creates: rzv2n_ai-sdk_yocto_recipe_v6.00.tar.gz
+unzip RTK0EF0189F08000SJ_linux-src.zip
+# This creates: rzv2n_ai-sdk_yocto_recipe_v8.00.tar.gz
 
 # Step 2: Extract tarball to /tmp/ to avoid polluting workspace
 cd /tmp
-tar -xzf /path/to/rzv2n_ai-sdk_yocto_recipe_v6.00.tar.gz
+tar -xzf /path/to/rzv2n_ai-sdk_yocto_recipe_v8.00.tar.gz
 
 # Step 3: Copy ONLY meta-rz-features directory to your workspace
 cp -r /tmp/meta-rz-features <your-yocto-workspace>/
@@ -395,7 +395,7 @@ cp -r /tmp/meta-rz-features <your-yocto-workspace>/
 
 # Step 4: Clean up temporary files
 rm -rf /tmp/meta-arm /tmp/meta-openembedded /tmp/meta-renesas /tmp/poky \
-       /tmp/patch /tmp/oss_pkg_rzv_v6.00.7z /tmp/meta-rz-features
+       /tmp/patch /tmp/oss_pkg_rzv_v8.00.7z /tmp/meta-rz-features
 
 # Step 5: Return to workspace
 cd <your-yocto-workspace>
@@ -406,6 +406,8 @@ This provides:
 - `meta-rz-codecs` - Video codec and DRP library
 - `meta-rz-drpai` - DRP-AI accelerator support
 - `meta-rz-opencva` - OpenCV accelerator
+
+> **Note:** The `meta-rzv2n` layer supports AI SDK v8.00 only. When updating from v6.00, delete the old `meta-rz-features` directory before copying the new one.
 
 ### Enabling Optional Features
 
