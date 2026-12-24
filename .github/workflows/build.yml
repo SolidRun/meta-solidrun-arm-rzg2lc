@@ -152,6 +152,13 @@ jobs:
           # fetch all other layers from manifest
           repo sync
 
+      - name: Install Yocto buildtools
+        shell: bash -e {0}
+        run: |
+          # use the same version as poky from the manifest
+          version="$(sed -n 's/^DISTRO_VERSION = "\([0-9.]*\).*/\1/p' poky/meta-poky/conf/distro/poky.conf)"
+          poky/scripts/install-buildtools -r "yocto-$version" -V "$version"
+
       - name: Fetch Proprietary Layers
         shell: bash -e {0}
         env:
@@ -231,6 +238,8 @@ jobs:
           META_RZ_FEATURES_V2N: ${{ matrix.enable_meta_rz_features_v2n }}
           ROS2: ${{ matrix.enable_ros2 }}
         run: |
+            # must come first: bitbake links the host tools on the first run
+            source poky/buildtools/environment-setup-*-pokysdk-linux
             TEMPLATECONF=$PWD/meta-renesas/meta-rz-distro/conf/templates/vlp-v4-conf/ source poky/oe-init-build-env build
             bitbake-layers add-layer ../meta-solidrun-arm-rzg2lc/meta
             bitbake-layers add-layer ../meta-solidrun-arm-rzg2lc/$META_LAYER
@@ -269,6 +278,7 @@ jobs:
           MACHINE: ${{ matrix.machine }}
           TARGETS: ${{ join(matrix.bitbake_targets, ' ') }}
         run: |
+            source poky/buildtools/environment-setup-*-pokysdk-linux
             source poky/oe-init-build-env build
             export CACHE_DIR="$GITHUB_WORKSPACE/buildcache"
             export BB_ENV_PASSTHROUGH_ADDITIONS="$BB_ENV_PASSTHROUGH_ADDITIONS CACHE_DIR"
@@ -283,6 +293,7 @@ jobs:
           MACHINE: ${{ matrix.machine }}
           TARGETS: ${{ join(matrix.bitbake_targets, ' ') }}
         run: |
+            source poky/buildtools/environment-setup-*-pokysdk-linux
             source poky/oe-init-build-env build
             export CACHE_DIR="$GITHUB_WORKSPACE/buildcache"
             export BB_ENV_PASSTHROUGH_ADDITIONS="$BB_ENV_PASSTHROUGH_ADDITIONS CACHE_DIR"
