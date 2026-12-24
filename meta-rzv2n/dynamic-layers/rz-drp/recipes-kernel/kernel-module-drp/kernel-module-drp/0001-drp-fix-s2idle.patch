@@ -1,0 +1,55 @@
+Subject: [PATCH] drp: fix s2idle suspend/resume
+
+Fix published by Renesas for RZ/V2N AI SDK v8.00 (release v8.10 of rzv_ai_sdk).
+Paths changed to apply to the recipe source directory.
+
+Origin: https://github.com/renesas-rz/rzv_ai_sdk/releases/download/v8.10/0005-fix-opencva-s2idle-for-RZV2HN-AI_SDK-v8.00.patch
+Upstream-Status: Inappropriate [vendor driver, not upstream]
+---
+diff --git a/drivers/drp/drp-if.c b/drivers/drp/drp-if.c
+index 6fdbffe..e89cfe0 100644
+--- a/drivers/drp/drp-if.c
++++ b/drivers/drp/drp-if.c
+@@ -74,7 +74,7 @@
+ #define SYS_MASK_DRP                (0x00000300)
+ #define SYS_SHIFT                   (24)
+ 
+-#define DRP_DRIVER_VERSION        "1.40 rel.1"
++#define DRP_DRIVER_VERSION        "1.40 rel.3"
+ #define DRP_DEV_NUM                (1)
+ #define DRP_DRIVER_NAME            "drp"     /* Device name */
+ #define DRP_64BYTE_ALIGN           (0x3F)      /* Check 64-byte alignment */
+@@ -2600,6 +2600,12 @@ static int drp_suspend_noirq(struct device *dev)
+         result = -ETIMEDOUT;
+         goto end;
+     }
++
++    if(DRP_STATUS_INIT == priv->drp_status.status)
++    {
++        goto end;
++    }
++
+ #ifdef ENABLE_DRP_SUPPORT_SHARED_MEMORY
+     /* DRPFLAG_DRP_LOCK is set */
+     is_shared_drpai_used = R_DRP_LockDrpaiContStatus(drp_shared_exclusion,
+@@ -2662,7 +2668,7 @@ static int drp_suspend_noirq(struct device *dev)
+         priv->drp_status.err    = DRP_ERRINFO_SUSPEND;
+         dev_info(dev, "suspend: The DRP has been forcibly stopped. Check the status with ioctl(DRP_GET_STATUS).");
+     }
+-    priv->drp_status.status = DRP_STATUS_INIT;
++    priv->drp_status.status = DRP_STATUS_IDLE;
+     spin_unlock_irqrestore(&priv->lock, flags);
+ 
+     dev_info(dev, "suspend: OK");
+@@ -2702,6 +2708,11 @@ static int drp_resume_noirq(struct device *dev)
+         goto end;
+     }
+ 
++    if(DRP_STATUS_INIT == priv->drp_status.status)
++    {
++        goto end;
++    }
++
+ #ifdef ENABLE_DRP_SUPPORT_SHARED_MEMORY
+     /* DRPFLAG_DRP_LOCK is set */
+     is_shared_drpai_used = R_DRP_LockDrpaiContStatus(drp_shared_exclusion,

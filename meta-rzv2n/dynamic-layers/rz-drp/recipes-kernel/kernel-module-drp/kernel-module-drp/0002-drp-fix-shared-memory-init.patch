@@ -1,0 +1,262 @@
+Subject: [PATCH] drp: fix shared memory init after HW reset
+
+Fix published by Renesas for RZ/V2N AI SDK v8.00 (release v8.10 of rzv_ai_sdk).
+Paths changed to apply to the recipe source directory.
+
+Origin: https://github.com/renesas-rz/rzv_ai_sdk/releases/download/v8.10/0008-drp-opencva-fix-shared-memory-init-for-RZV2N-AI_SDK-v8.00.patch
+Upstream-Status: Inappropriate [vendor driver, not upstream]
+---
+diff --git a/drivers/drp/drp-if.c b/drivers/drp/drp-if.c
+index e89cfe0..4fa23fb 100644
+--- a/drivers/drp/drp-if.c
++++ b/drivers/drp/drp-if.c
+@@ -74,7 +74,7 @@
+ #define SYS_MASK_DRP                (0x00000300)
+ #define SYS_SHIFT                   (24)
+ 
+-#define DRP_DRIVER_VERSION        "1.40 rel.3"
++#define DRP_DRIVER_VERSION        "1.40 rel.4"
+ #define DRP_DEV_NUM                (1)
+ #define DRP_DRIVER_NAME            "drp"     /* Device name */
+ #define DRP_64BYTE_ALIGN           (0x3F)      /* Check 64-byte alignment */
+@@ -214,6 +214,14 @@ static unsigned long long *drp_shared_exclusion;
+ static resource_size_t drp_shared_base_addr = 0;
+ static resource_size_t drp_shared_size = 0;
+ static DEFINE_SPINLOCK(shared_mem_lock);
++static struct device_node *drp_shared_np;
++/* The property recorded by this driver. NULL if this driver is not the owner of the reset line. */
++static struct property *drp_shared_init_prop = NULL;
++/* Name of the property that is added at runtime to the device tree node of the shared memory
++ * after the shared memory has been initialized. The DRP-AI driver uses the same name. */
++#define SHARED_MEM_INIT_PROP_NAME   "renesas,drpai-shared-memory-initialized"
++/* Maximum time to wait until the other driver has initialized the shared memory. */
++#define SHARED_MEM_INIT_TIMEOUT_MS  (1000)
+ #endif
+ static int drp_irqnum_nmlint;
+ static int drp_irqnum_errint;
+@@ -1144,6 +1152,71 @@ static int drp_regist_driver(void)
+     return 0;
+ }
+ 
++#ifdef ENABLE_DRP_SUPPORT_SHARED_MEMORY
++/* Record that the shared memory has been initialized in this boot.
++ * The record is a property added to the device tree node of the shared memory.
++ * The device tree is in kernel memory, so the record does not remain after a reset.
++ * The record is removed when the owner of the reset line is removed
++ * (drp_clear_shared_memory_initialized()).
++ * The property is not freed, because the device tree keeps the removed property
++ * (and the property can be referenced after this module is removed). */
++static int drp_record_shared_memory_initialized(struct device_node *np)
++{
++    struct property *prop;
++    int ret;
++
++    prop = kzalloc(sizeof(*prop), GFP_KERNEL);
++    if (NULL == prop)
++    {
++        return -ENOMEM;
++    }
++    /* Do not use a string in this module, because the module can be removed. */
++    prop->name = kstrdup(SHARED_MEM_INIT_PROP_NAME, GFP_KERNEL);
++    if (NULL == prop->name)
++    {
++        kfree(prop);
++        return -ENOMEM;
++    }
++
++    ret = of_add_property(np, prop);
++    if (0 != ret)
++    {
++        kfree(prop->name);
++        kfree(prop);
++        prop = NULL;
++    }
++    if (-EEXIST == ret)
++    {
++        /* The record is left in this boot (not expected).
++         * Take the existing record so that it is removed when this driver is removed. */
++        prop = of_find_property(np, SHARED_MEM_INIT_PROP_NAME, NULL);
++        ret = 0;
++    }
++    drp_shared_init_prop = prop;
++    return ret;
++}
++
++/* Remove the record that the shared memory has been initialized.
++ * Call this only when this driver is the owner of the reset line and is removed.
++ * After the owner is removed, the driver inserted next gets the reset line
++ * and initializes the shared memory again. Then the other driver waits for the new record,
++ * and does not read the pointer of the reset controller that has been freed. */
++static void drp_clear_shared_memory_initialized(void)
++{
++    if (NULL != drp_shared_init_prop)
++    {
++        (void)of_remove_property(drp_shared_np, drp_shared_init_prop);
++        drp_shared_init_prop = NULL;
++    }
++}
++
++/* Check whether the shared memory has been initialized in this boot. */
++static bool drp_is_shared_memory_initialized_in_this_boot(struct device_node *np)
++{
++    return (NULL != of_find_property(np, SHARED_MEM_INIT_PROP_NAME, NULL));
++}
++#endif
++
+ static int drp_regist_device(struct platform_device *pdev)
+ {
+     struct resource *res;
+@@ -1153,6 +1226,8 @@ static int drp_regist_device(struct platform_device *pdev)
+     struct drp_priv *priv;
+ #ifdef ENABLE_DRP_SUPPORT_SHARED_MEMORY
+     int flag_ret;
++    bool is_first_driver;
++    unsigned long timeout;
+ #endif
+ 
+     DRP_DEBUG_PRINT("start.\n");
+@@ -1270,22 +1345,8 @@ static int drp_regist_device(struct platform_device *pdev)
+ 	}
+ 
+     drp_shared_exclusion = phys_to_virt(drp_shared_base_addr);
+-    flag_ret = R_DRP_IsSharedMemoryInitialized(drp_shared_exclusion);
+-    if(-1 == flag_ret)
+-    {
+-        dev_info(&pdev->dev, "Shared memory region has already initialized by another driver.");
+-    }
+-    else if(0 != flag_ret)
+-    {
+-        dev_err(&pdev->dev, "Failed to initialize shared memory region used for DRP-AI exclustion control. 'drp_shared_exclusion' variable would be null.\n");
+-        return -ENODATA;
+-    }
+-    else
+-    {
+-        R_DRP_ClearFlagManagementArea(drp_shared_exclusion);
+-        R_DRP_InitializeSharedMemory(drp_shared_exclusion);
+-        dev_info(&pdev->dev, "Initilize shared memory region to be used in exclusive control of DRP-AI.");
+-    }
++    drp_shared_np = np;
++    /* The shared memory is initialized when the CPG reset controller is got. */
+ 
+ #endif
+ 
+@@ -1314,37 +1375,89 @@ static int drp_regist_device(struct platform_device *pdev)
+         DRP_DEBUG_PRINT("Get DRP CPG reset controller\n");      
+     } 
+ #else
+-    flag_ret = R_DRP_LockResetContStatusBit(drp_shared_exclusion, &shared_mem_lock, PROCESS_CONTEXT);
+-    if(-1 == flag_ret)
+-    {
+-        dev_info(&pdev->dev, "Get CPG reset controller which is initilized by another driver.");
+-        priv->rstc = R_DRP_GetResetContPointerFromSharedMemory(drp_shared_exclusion);
+-    }
+-    else if(0 != flag_ret)
++    /* The DRP driver and the DRP-AI driver use the same CPG reset line.
++     * Get the reset controller as an exclusive reset control that is not
++     * acquired yet. This does not fail even if the other driver has
++     * already got the same reset line. */
++    priv->rstc = devm_reset_control_get_exclusive_released(&pdev->dev, NULL);
++    if (IS_ERR(priv->rstc))
+     {
+-        dev_info(&pdev->dev, "Failed to lock CPG reset controller bit. 'drp_shared_exclusion' variable is null or 'write control bit' is locked by another driver.");
++        dev_err(&pdev->dev, "Failed to get DRP CPG reset controller\n");
+ #if DRP_CPG_CTL
+         iounmap(cpg_base_address);
+ #endif
+-        return -EINVAL;
++        return PTR_ERR(priv->rstc);
+     }
+-    else
++
++    /* Decide which driver initializes the shared memory.
++     * - If this driver can acquire the reset line, it is the first driver after boot.
++     * - If the other driver has acquired the reset line, wait until the other driver
++     *   has recorded that the shared memory is initialized. The data in the shared memory
++     *   cannot be used for this check, because it may be left from before the boot.
++     * The acquire is tried again while waiting, so that this driver initializes the
++     * shared memory if the probe of the other driver fails and releases the reset line. */
++    timeout = jiffies + msecs_to_jiffies(SHARED_MEM_INIT_TIMEOUT_MS);
++    while (1)
+     {
+-        /* Get reset controller info */
+-        priv->rstc = devm_reset_control_get(&pdev->dev, NULL);
+-        if (IS_ERR(priv->rstc))
++        if (0 == reset_control_acquire(priv->rstc))
+         {
+-            dev_err(&pdev->dev, "Failed to get DRP CPG reset controller\n");
+-            R_DRP_UnlockResetContStatusBit(drp_shared_exclusion, &shared_mem_lock, PROCESS_CONTEXT);
+-
++            is_first_driver = true;
++            break;
++        }
++        if (drp_is_shared_memory_initialized_in_this_boot(drp_shared_np))
++        {
++            is_first_driver = false;
++            break;
++        }
++        if (time_after(jiffies, timeout))
++        {
++            dev_err(&pdev->dev, "Timed out waiting for the other driver to initialize the shared memory.\n");
+ #if DRP_CPG_CTL
+             iounmap(cpg_base_address);
+ #endif
+-            return PTR_ERR(priv->rstc);
++            return -ETIMEDOUT;
+         }
++        usleep_range(1000, 2000);
++    }
+ 
+-        dev_info(&pdev->dev, "Set CPG reset controller to shared memory.");
++    if (is_first_driver)
++    {
++        /* This driver is the first driver that gets the reset line after boot.
++         * The data in the shared memory is left from before the boot, for example
++         * after a hardware reset that does not call the .shutdown callback.
++         * Initialize the shared memory without checking the HASH. */
+         R_DRP_SetResetContPointerToSharedMemory(drp_shared_exclusion, priv->rstc);
++        R_DRP_ClearFlagManagementArea(drp_shared_exclusion);
++        flag_ret = R_DRP_LockResetContStatusBit(drp_shared_exclusion, &shared_mem_lock, PROCESS_CONTEXT);
++        if (0 != flag_ret)
++        {
++            dev_err(&pdev->dev, "Failed to lock CPG reset controller bit.\n");
++#if DRP_CPG_CTL
++            iounmap(cpg_base_address);
++#endif
++            return -EINVAL;
++        }
++        R_DRP_InitializeSharedMemory(drp_shared_exclusion);
++        /* Record this last. The other driver waits for this record. */
++        flag_ret = drp_record_shared_memory_initialized(drp_shared_np);
++        if (0 != flag_ret)
++        {
++            dev_err(&pdev->dev, "Failed to record that the shared memory is initialized.\n");
++#if DRP_CPG_CTL
++            iounmap(cpg_base_address);
++#endif
++            return flag_ret;
++        }
++        dev_info(&pdev->dev, "Initilize shared memory region to be used in exclusive control of DRP-AI.");
++        dev_info(&pdev->dev, "Set CPG reset controller to shared memory.");
++    }
++    else
++    {
++        /* The other driver has already acquired the reset line,
++         * and has initialized the shared memory. */
++        dev_info(&pdev->dev, "Shared memory region has already initialized by another driver.");
++        dev_info(&pdev->dev, "Get CPG reset controller which is initilized by another driver.");
++        priv->rstc = R_DRP_GetResetContPointerFromSharedMemory(drp_shared_exclusion);
+     }
+ #endif
+ 
+@@ -1466,6 +1579,11 @@ static void drp_unregist_driver(void)
+ 
+ static void drp_unregist_device(void)
+ {
++#ifdef ENABLE_DRP_SUPPORT_SHARED_MEMORY
++    /* The reset controller is released by devres after this,
++     * so the other driver waits until it can get the reset line. */
++    drp_clear_shared_memory_initialized();
++#endif
+ #if DRP_CPG_CTL
+         iounmap(cpg_base_address);
+ #endif
