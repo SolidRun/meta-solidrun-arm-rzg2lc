@@ -53,10 +53,23 @@ These packages are optional — Yocto can be built without them.
 
 **Note:** The `meta-rzv2n` layer supports AI SDK v8.00 only. When updating from v6.00, delete the old `meta-rz-features` directory first.
 
+## Install Buildtools
+
+Install the host tools published by the Yocto Project, and use them instead of those of the Linux distribution:
+
+    poky/scripts/install-buildtools -r yocto-5.0.11 -V 5.0.11
+
+Enable them in every new shell, before `oe-init-build-env`:
+
+    source poky/buildtools/environment-setup-x86_64-pokysdk-linux
+
+See [Install Buildtools](../README.md#install-buildtools) for details.
+
 ## Setup Build Directory
 
 Initialise a new build directory from Renesas configuration templates:
 
+    source poky/buildtools/environment-setup-x86_64-pokysdk-linux
     TEMPLATECONF=$PWD/meta-renesas/meta-rz-distro/conf/templates/vlp-v4-conf/ source poky/oe-init-build-env build
 
 Then add to `conf/bblayers.conf` the SolidRun meta layers:
@@ -67,6 +80,7 @@ Then add to `conf/bblayers.conf` the SolidRun meta layers:
 
 When returning to the build directory at a later time the command below should be used instead:
 
+    source poky/buildtools/environment-setup-x86_64-pokysdk-linux
     source poky/oe-init-build-env build
 
 ### Enable Optional Features
