@@ -2,9 +2,9 @@ name: build
 
 on:
   push:
-    branches: ["scarthgap"]
+    branches: ["scarthgap_rzv2n_dev"]
   pull_request:
-    branches: ["scarthgap"]
+    branches: ["scarthgap_rzv2n_dev"]
   schedule:
     - cron: "0 0 * * 5"
   # Allows you to run this workflow manually from the Actions tab
@@ -252,7 +252,7 @@ jobs:
         shell: bash {0}
         run: |
           # initialise repo tool from base branch
-          repo init -u https://github.com/SolidRun/meta-solidrun-arm-rzg2lc -b scarthgap -m meta-solidrun-arm-rz.xml
+          repo init -u https://github.com/SolidRun/meta-solidrun-arm-rzg2lc -b scarthgap_rzv2n_dev -m meta-solidrun-arm-rz.xml
 
           # overwrite manifest.xml with pull-request version
           cp meta-solidrun-arm-rzg2lc/meta-solidrun-arm-rz.xml .repo/manifests/meta-solidrun-arm-rz.xml
@@ -563,7 +563,7 @@ jobs:
 
   publish:
     name: Publish Artifacts
-    if: github.ref == 'refs/heads/scarthgap' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/scarthgap_rzv2n_dev' && github.event_name != 'pull_request'
     needs:
       - info
       - build
