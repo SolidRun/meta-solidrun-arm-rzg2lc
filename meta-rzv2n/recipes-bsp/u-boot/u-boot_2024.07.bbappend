@@ -8,4 +8,4 @@ FILESEXTRAPATHS:prepend:rzv2n-sr-som := "${THISDIR}/files:"
 SRC_URI:append:rzv2n-sr-som = " file://issi-flash.cfg"
 
 # Remove DRP-AI ether-setting patch (applies with fuzz to SolidRun U-Boot fork)
-SRC_URI:remove:rzv2n-sr-som = "file://0001-add-ether-setting.patch"
+SRC_URI:remove:rzv2n-sr-som = "file://0001-add-ether-setting-RZV2N.patch"
